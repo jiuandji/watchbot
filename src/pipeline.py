@@ -7,6 +7,7 @@ and scheduling stays out of business logic.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import structlog
@@ -80,8 +81,45 @@ def _schedule_reminders(session: Session, lot: Lot) -> None:
         session.add(Reminder(lot_id=lot.id, kind=f"{hours}h", fire_at=fire_at, fired=False))
 
 
-def _upsert(raw: RawLot, brand: str, country: str) -> int | None:
-    """Persist a newly-accepted lot. Returns the new lot id, or None if it already existed."""
+def _find_cross_source_duplicate(session: Session, lot: Lot) -> int | None:
+    """T-203: match the same physical watch across different sources.
+
+    Conservative — requires brand + reference + year all set, and the candidate
+    must come from a different source, be neither ghost (ignored) nor itself a
+    duplicate. Returns the id of the canonical (older) lot or None.
+    """
+    if not (lot.brand and lot.reference and lot.year):
+        return None
+    stmt = (
+        select(Lot.id)
+        .where(Lot.brand == lot.brand)
+        .where(Lot.reference == lot.reference)
+        .where(Lot.year == lot.year)
+        .where(Lot.source != lot.source)
+        .where(Lot.ignored.is_(False))
+        .where(Lot.duplicate_of_lot_id.is_(None))
+        .where(Lot.id != lot.id)
+        .order_by(Lot.first_seen_at.asc())
+        .limit(1)
+    )
+    return session.execute(stmt).scalar_one_or_none()
+
+
+@dataclass(frozen=True)
+class UpsertResult:
+    """Outcome of `_upsert`. `lot_id` is the new id iff the lot is fresh AND
+    is not a cross-source duplicate (i.e. should be notified)."""
+
+    lot_id: int | None
+    duplicate_of: int | None = None  # set iff a cross-source dup was detected (T-203)
+
+
+def _upsert(raw: RawLot, brand: str, country: str) -> UpsertResult:
+    """Persist a newly-accepted lot. Returns:
+    - `UpsertResult(lot_id=N)` for fresh lots that should be notified;
+    - `UpsertResult(lot_id=None, duplicate_of=K)` for cross-source duplicates;
+    - `UpsertResult(lot_id=None)` for already-known `(source, source_lot_id)`.
+    """
     with session_scope() as session:
         existing = session.execute(
             select(Lot).where(Lot.source == raw.source, Lot.source_lot_id == raw.source_lot_id)
@@ -90,13 +128,29 @@ def _upsert(raw: RawLot, brand: str, country: str) -> int | None:
             existing.last_checked_at = datetime.now(UTC).replace(tzinfo=None)
             if raw.current_bid is not None:
                 existing.current_bid = raw.current_bid
-            return None
+            return UpsertResult(lot_id=None)
 
         lot = _raw_to_lot(raw, brand, country)
         session.add(lot)
         session.flush()
+
+        canonical_id = _find_cross_source_duplicate(session, lot)
+        if canonical_id is not None:
+            lot.duplicate_of_lot_id = canonical_id
+            lot.notified = True  # suppress notification — canonical lot already pinged the owner
+            log.info(
+                "pipeline.cross_source_duplicate",
+                source=lot.source,
+                lot_id=lot.id,
+                canonical_lot_id=canonical_id,
+                brand=lot.brand,
+                reference=lot.reference,
+                year=lot.year,
+            )
+            return UpsertResult(lot_id=None, duplicate_of=canonical_id)
+
         _schedule_reminders(session, lot)
-        return lot.id
+        return UpsertResult(lot_id=lot.id)
 
 
 def _mark_rejected(raw: RawLot) -> None:
@@ -161,7 +215,7 @@ async def _notify_new(lot_id: int, notifier: Notifier) -> bool:
 
 async def ingest_source(scraper: SourceScraper, notifier: Notifier) -> dict[str, int]:
     """Run one discovery pass for a single source. Returns counters for metrics."""
-    counters = {"seen": 0, "new": 0, "accepted": 0, "notified": 0, "rejected": 0}
+    counters = {"seen": 0, "new": 0, "accepted": 0, "notified": 0, "rejected": 0, "duplicates": 0}
     error: str | None = None
     new_lot_ids: list[int] = []
 
@@ -182,10 +236,12 @@ async def ingest_source(scraper: SourceScraper, notifier: Notifier) -> dict[str,
                     continue
                 assert decision.brand and decision.country
                 counters["accepted"] += 1
-                lot_id = _upsert(raw, decision.brand, decision.country)
-                if lot_id is not None:
+                result = _upsert(raw, decision.brand, decision.country)
+                if result.lot_id is not None:
                     counters["new"] += 1
-                    new_lot_ids.append(lot_id)
+                    new_lot_ids.append(result.lot_id)
+                elif result.duplicate_of is not None:
+                    counters["duplicates"] += 1
     except Exception as e:
         log.exception("pipeline.source_failed", source=scraper.name)
         error = f"{type(e).__name__}: {e}"

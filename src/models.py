@@ -55,6 +55,10 @@ class Lot(Base):
     notified: Mapped[bool] = mapped_column(Boolean, default=False)
     ignored: Mapped[bool] = mapped_column(Boolean, default=False)
 
+    duplicate_of_lot_id: Mapped[int | None] = mapped_column(
+        ForeignKey("lots.id", ondelete="SET NULL"), nullable=True
+    )
+
     notifications: Mapped[list[Notification]] = relationship(
         back_populates="lot",
         cascade="all, delete-orphan",
@@ -70,6 +74,8 @@ class Lot(Base):
         Index("ix_lots_seller_country", "seller_country"),
         Index("ix_lots_first_seen_at", "first_seen_at"),
         Index("ix_lots_notified", "notified"),
+        Index("ix_lots_dedup", "brand", "reference", "year"),
+        Index("ix_lots_duplicate_of", "duplicate_of_lot_id"),
     )
 
     def __repr__(self) -> str:
