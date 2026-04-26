@@ -214,6 +214,22 @@ def render_manual_reminder(lot: Lot) -> str:
     return "\n".join(lines)
 
 
+def render_error_rate_alert(
+    *,
+    total: int,
+    failed: int,
+    threshold: float,
+) -> str:
+    """T-405 / FR-17 — суточная доля ошибок Notifier выше порога."""
+    pct = (failed / total * 100) if total else 0.0
+    return (
+        f"⚠️ <b>Высокий процент ошибок отправки</b>\n\n"
+        f"За последние 24 часа: {failed} из {total} уведомлений завершились ошибкой "
+        f"({pct:.0f}% при пороге {threshold * 100:.0f}%).\n\n"
+        f"Проверь токен бота, доступность Telegram API и логи."
+    )
+
+
 def render_source_silent_alert(
     source: str,
     last_success: datetime | None,

@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import structlog
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .config import get_runtime_config
@@ -16,7 +16,12 @@ from .models import Lot, Notification, Reminder, Setting, SourceHealth
 from .notifier import Notifier
 from .pipeline import ingest_source
 from .sources.base import SourceScraper
-from .templates import render_source_silent_alert
+from .templates import render_error_rate_alert, render_source_silent_alert
+
+# Don't alert when traffic is too low — 1-of-2 = 50% but is noise, not a signal.
+_ERROR_RATE_MIN_SAMPLE = 10
+_ERROR_RATE_LATCH_KEY = "error_rate_alert_at"
+_ERROR_RATE_REPEAT_HOURS = 24
 
 log = structlog.get_logger(__name__)
 
@@ -158,6 +163,55 @@ async def _source_silence_watchdog(notifier: Notifier) -> None:
         await notifier.send_plain(text)
 
 
+async def _error_rate_watchdog(notifier: Notifier) -> None:
+    """T-405 / FR-17 — alert when failed/total notifications over the last 24h
+    exceeds the configured threshold. Latched via Setting to fire ≤ 1×/24h."""
+    cfg = get_runtime_config().alerts
+    threshold = cfg.daily_error_rate_threshold
+    now = datetime.now(UTC).replace(tzinfo=None)
+    since = now - timedelta(hours=24)
+
+    with session_scope() as session:
+        total = int(
+            session.execute(
+                select(func.count()).select_from(Notification).where(Notification.sent_at >= since)
+            ).scalar_one()
+        )
+        if total < _ERROR_RATE_MIN_SAMPLE:
+            return
+        failed = int(
+            session.execute(
+                select(func.count())
+                .select_from(Notification)
+                .where(Notification.sent_at >= since)
+                .where(Notification.status == "failed")
+            ).scalar_one()
+        )
+        rate = failed / total
+        if rate <= threshold:
+            return
+
+        latch = session.get(Setting, _ERROR_RATE_LATCH_KEY)
+        if latch is not None:
+            try:
+                last = datetime.fromisoformat(latch.value)
+            except ValueError:
+                last = None
+            if last is not None and (now - last).total_seconds() < _ERROR_RATE_REPEAT_HOURS * 3600:
+                return
+
+        if latch is None:
+            session.add(Setting(key=_ERROR_RATE_LATCH_KEY, value=now.isoformat(), updated_at=now))
+        else:
+            latch.value = now.isoformat()
+            latch.updated_at = now
+
+    log.warning("scheduler.error_rate_alert", total=total, failed=failed, rate=rate)
+    await notifier.send_plain(
+        render_error_rate_alert(total=total, failed=failed, threshold=threshold)
+    )
+
+
 def build_scheduler(notifier: Notifier, scrapers: dict[str, object]) -> AsyncIOScheduler:
     """`scrapers` maps source name → callable returning a SourceScraper."""
     scheduler = AsyncIOScheduler(timezone="UTC")
@@ -193,6 +247,15 @@ def build_scheduler(notifier: Notifier, scrapers: dict[str, object]) -> AsyncIOS
         minutes=15,
         args=[notifier],
         id="silence_watchdog",
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        _error_rate_watchdog,
+        trigger="interval",
+        minutes=60,
+        args=[notifier],
+        id="error_rate_watchdog",
         max_instances=1,
         coalesce=True,
     )
