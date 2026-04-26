@@ -9,7 +9,14 @@ from zoneinfo import ZoneInfo
 
 import structlog
 from sqlalchemy import func, or_, select
-from telegram import Message, Update
+from telegram import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    InputMediaPhoto,
+    Message,
+    Update,
+)
+from telegram.error import BadRequest
 from telegram.ext import (
     Application,
     CallbackQueryHandler,
@@ -304,7 +311,7 @@ async def cmd_filters(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         f"  • min feedback_percent: {cfg.ebay_seller.min_feedback_percent}%",
         f"  • анти-fake ключевики ({len(cfg.ebay_anti_fake_keywords)}): <code>{ebay_kw_preview}</code>",
         "",
-        "<i>Правила меняются в config/filters.yaml,\n" "перечитываются без рестарта (SIGHUP).</i>",
+        "<i>Правила меняются в config/filters.yaml,\nперечитываются без рестарта (SIGHUP).</i>",
     ]
     await message.reply_html("\n".join(lines))
 
@@ -552,8 +559,62 @@ async def cmd_unignore(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     await message.reply_html(f"✅ Лот {lot_id} снова в мониторинге.")
 
 
+def _kb_default(lot: Lot) -> InlineKeyboardMarkup:
+    """Стандартная клавиатура нового лота."""
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton("🔗 Открыть лот", url=lot.url),
+                InlineKeyboardButton("📷 Ещё фото", callback_data=f"photos:{lot.id}"),
+            ],
+            [
+                InlineKeyboardButton("🔕 Игнорировать", callback_data=f"ignore:{lot.id}"),
+                InlineKeyboardButton("⏰ Напомнить", callback_data=f"remind:{lot.id}"),
+            ],
+        ]
+    )
+
+
+def _kb_ignored(lot_id: int) -> InlineKeyboardMarkup:
+    """После «Игнорировать» — единственная кнопка для отмены (T-208)."""
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(
+                    "✅ Игнорируется · отменить", callback_data=f"unignore_quick:{lot_id}"
+                )
+            ]
+        ]
+    )
+
+
+def _kb_remind_submenu(lot_id: int) -> InlineKeyboardMarkup:
+    """Подменю выбора времени напоминания (T-210)."""
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton("🕐 За 1 час", callback_data=f"remind1h:{lot_id}"),
+                InlineKeyboardButton("⏰ За 15 минут", callback_data=f"remind15m:{lot_id}"),
+            ],
+            [InlineKeyboardButton("← Назад", callback_data=f"remind_back:{lot_id}")],
+        ]
+    )
+
+
+async def _safe_edit_keyboard(query: Any, markup: InlineKeyboardMarkup | None) -> None:
+    """Edit reply markup, swallowing 'Message is not modified' errors."""
+    try:
+        await query.edit_message_reply_markup(reply_markup=markup)
+    except BadRequest as exc:
+        if "not modified" not in str(exc).lower():
+            log.warning("callback.edit_failed", error=str(exc))
+
+
 async def callback_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Inline button callbacks: ignore:<id>, remind:<id>, photos:<id>, remind15:<id>."""
+    """Inline button callbacks for new lots and reminders.
+
+    Actions: ignore, unignore_quick, photos, remind, remind1h, remind15m, remind_back, remind15.
+    """
     if not _is_owner(update):
         return
     query = update.callback_query
@@ -567,15 +628,104 @@ async def callback_button(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         return
 
     if action == "ignore":
-        with session_scope() as session:
-            lot = session.get(Lot, lot_id)
-            if lot:
-                lot.ignored = True
-        await query.answer("Лот помечен как игнорируемый.", show_alert=False)
+        await _handle_ignore(query, lot_id)
+    elif action == "unignore_quick":
+        await _handle_unignore_quick(query, lot_id)
     elif action == "photos":
-        await query.answer("Галерея фото будет в следующей версии.", show_alert=True)
-    elif action in ("remind", "remind15"):
-        await query.answer("Напоминание поставлено.", show_alert=False)
+        await _handle_photos(query, lot_id)
+    elif action == "remind":
+        await _safe_edit_keyboard(query, _kb_remind_submenu(lot_id))
+    elif action == "remind_back":
+        await _handle_remind_back(query, lot_id)
+    elif action == "remind1h":
+        await _handle_remind_create(query, lot_id, kind="manual_1h", delta=timedelta(hours=1))
+    elif action in ("remind15m", "remind15"):
+        await _handle_remind_create(query, lot_id, kind="manual_15m", delta=timedelta(minutes=15))
+
+
+async def _handle_ignore(query: Any, lot_id: int) -> None:
+    with session_scope() as session:
+        lot = session.get(Lot, lot_id)
+        if lot is None:
+            await query.answer("Лот не найден.", show_alert=True)
+            return
+        lot.ignored = True
+    await query.answer("Лот скрыт.", show_alert=False)
+    await _safe_edit_keyboard(query, _kb_ignored(lot_id))
+
+
+async def _handle_unignore_quick(query: Any, lot_id: int) -> None:
+    with session_scope() as session:
+        lot = session.get(Lot, lot_id)
+        if lot is None:
+            await query.answer("Лот не найден.", show_alert=True)
+            return
+        lot.ignored = False
+        session.expunge(lot)
+    await query.answer("Возвращён в мониторинг.", show_alert=False)
+    await _safe_edit_keyboard(query, _kb_default(lot))
+
+
+async def _handle_remind_back(query: Any, lot_id: int) -> None:
+    with session_scope() as session:
+        lot = session.get(Lot, lot_id)
+        if lot is None:
+            await query.answer("Лот не найден.", show_alert=True)
+            return
+        session.expunge(lot)
+    await _safe_edit_keyboard(query, _kb_default(lot))
+
+
+async def _handle_remind_create(query: Any, lot_id: int, *, kind: str, delta: timedelta) -> None:
+    fire_at = datetime.now(UTC).replace(tzinfo=None) + delta
+    with session_scope() as session:
+        lot = session.get(Lot, lot_id)
+        if lot is None:
+            await query.answer("Лот не найден.", show_alert=True)
+            return
+        session.add(Reminder(lot_id=lot_id, kind=kind, fire_at=fire_at, fired=False))
+        session.expunge(lot)
+
+    tz = ZoneInfo(get_runtime_config().notifications.display_timezone)
+    local = fire_at.replace(tzinfo=ZoneInfo("UTC")).astimezone(tz)
+    await query.answer(f"⏰ Напомню в {local:%H:%M} MSK", show_alert=False)
+    await _safe_edit_keyboard(query, _kb_default(lot))
+
+
+async def _handle_photos(query: Any, lot_id: int) -> None:
+    import json
+
+    with session_scope() as session:
+        lot = session.get(Lot, lot_id)
+        if lot is None:
+            await query.answer("Лот не найден.", show_alert=True)
+            return
+        images_raw = lot.images_json
+        chat_id = query.message.chat_id if query.message else None
+
+    if chat_id is None:
+        return
+    if not images_raw:
+        await query.answer("Других фото нет.", show_alert=False)
+        return
+    try:
+        images = json.loads(images_raw)
+    except json.JSONDecodeError:
+        await query.answer("Не удалось разобрать список фото.", show_alert=True)
+        return
+    # First image is the cover already shown — send up to 9 remaining (Telegram cap = 10).
+    extras = images[1:10] if len(images) > 1 else []
+    if not extras:
+        await query.answer("Других фото нет.", show_alert=False)
+        return
+    await query.answer(f"Загружаю {len(extras)} фото…", show_alert=False)
+    media = [InputMediaPhoto(media=url) for url in extras]
+    bot = query.get_bot()
+    try:
+        await bot.send_media_group(chat_id=chat_id, media=media)
+    except Exception as exc:
+        log.warning("callback.photos_failed", lot_id=lot_id, error=str(exc))
+        await query.answer("Не удалось загрузить фото.", show_alert=True)
 
 
 def _format_ago(delta: timedelta) -> str:

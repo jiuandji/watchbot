@@ -16,7 +16,12 @@ from telegram.ext import Application
 
 from .config import get_runtime_config, get_settings
 from .models import Lot
-from .templates import render_new_lot, render_reminder_2h, render_reminder_24h
+from .templates import (
+    render_manual_reminder,
+    render_new_lot,
+    render_reminder_2h,
+    render_reminder_24h,
+)
 
 log = structlog.get_logger(__name__)
 
@@ -171,6 +176,13 @@ class Notifier:
     async def send_reminder_2h(self, lot: Lot) -> SendResult:
         return await self._send(
             text=render_reminder_2h(lot),
+            reply_markup=_keyboard_reminder_2h(lot),
+            photo=None,
+        )
+
+    async def send_manual_reminder(self, lot: Lot) -> SendResult:
+        return await self._send(
+            text=render_manual_reminder(lot),
             reply_markup=_keyboard_reminder_2h(lot),
             photo=None,
         )

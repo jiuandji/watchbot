@@ -79,6 +79,8 @@ async def _fire_reminder(reminder_id: int, notifier: Notifier) -> None:
         result = await notifier.send_reminder_24h(lot, previous_price)
     elif kind == "2h":
         result = await notifier.send_reminder_2h(lot)
+    elif kind in ("manual_1h", "manual_15m"):
+        result = await notifier.send_manual_reminder(lot)
     else:
         log.warning("scheduler.unknown_reminder_kind", kind=kind)
         return

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 os.environ.setdefault("TELEGRAM_BOT_TOKEN", "test:token")
-os.environ.setdefault("TELEGRAM_OWNER_ID", "1")
+os.environ.setdefault("TELEGRAM_OWNER_IDS", "[1]")
 # Isolate test DB from the real one.
 TEST_DB_PATH = Path(__file__).parent / "_test.sqlite"
 os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH.resolve()}"

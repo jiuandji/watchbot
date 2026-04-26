@@ -168,10 +168,7 @@ class EscrapaliaScraper(SourceScraper):
 
     async def _search_brand(self, brand: str) -> list[dict[str, Any]]:
         """Return active batches matching `brand` in the name/description."""
-        url = (
-            f"{self.api_url}/api/web/batch"
-            f"?searchText={quote(brand)}&isFinished=false&pageSize=50"
-        )
+        url = f"{self.api_url}/api/web/batch?searchText={quote(brand)}&isFinished=false&pageSize=50"
         try:
             payload = await self._get_json(url)
         except SourcePermanentError as e:

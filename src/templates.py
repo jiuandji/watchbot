@@ -197,6 +197,23 @@ def render_reminder_2h(lot: Lot) -> str:
     return "\n".join(lines)
 
 
+def render_manual_reminder(lot: Lot) -> str:
+    """User-initiated reminder (T-210) — same compact form as 2h, with end time if known."""
+    lines = [
+        "⏰ <b>Напоминание о лоте</b>",
+        "",
+        f"🕰 {html.escape(_brand_model(lot))}",
+        f"💰 {html.escape(_price_line(lot))}",
+        f"🌍 {_country_line(lot)}",
+        f"🏷 {html.escape(_source_line(lot))}",
+        _link_line(lot),
+    ]
+    end = _end_line(lot)
+    if end:
+        lines.append(html.escape(end))
+    return "\n".join(lines)
+
+
 def render_source_silent_alert(
     source: str,
     last_success: datetime | None,
