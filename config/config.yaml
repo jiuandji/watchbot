@@ -1,0 +1,44 @@
+# Runtime configuration.
+# Secrets (tokens, API keys) live in .env, not here.
+
+sources:
+  catawiki:
+    enabled: true
+    poll_interval_minutes: 60
+  escrapalia:
+    enabled: true
+    poll_interval_minutes: 180
+  watchcollecting:
+    enabled: true
+    poll_interval_minutes: 60
+  ebay:
+    enabled: false  # awaiting real EBAY_APP_ID in .env
+    poll_interval_minutes: 30
+
+notifications:
+  max_description_chars: 250
+  throttle_per_second: 1
+  display_timezone: Europe/Moscow
+
+reminders:
+  enabled: true
+  offsets_hours: [24, 2]
+
+alerts:
+  source_silence_hours: 6
+  daily_error_rate_threshold: 0.5
+
+backup:
+  enabled: true
+  schedule_hour_msk: 3
+  keep_days: 30
+
+scraping:
+  user_agents:
+    - "WatchAuctionBot/0.1 (+personal-use; contact via Telegram)"
+    - "Mozilla/5.0 (Macintosh; Intel Mac OS X 13_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15"
+    - "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
+  request_delay_seconds: [2.0, 5.0]
+  retry:
+    max_attempts: 3
+    backoff_seconds: [30, 120, 600]

@@ -1,0 +1,45 @@
+# Filter rules (see ТЗ §2.3 / §7).
+# Reloaded on SIGHUP without a restart.
+
+whitelist_brands:
+  - Rolex
+  - Omega
+  - Vacheron Constantin
+  - Patek Philippe
+  - Piaget
+  - Bovet
+  - Parmigiani Fleurier
+  - Breitling
+  - Tudor
+  - A. Lange & Söhne
+  - Blancpain
+  - Breguet
+  - Cartier
+
+# ISO 3166-1 alpha-2 codes. If seller_country is one of these, the lot is dropped.
+blacklist_countries:
+  - TW  # Taiwan
+  - JP  # Japan
+  - AE  # United Arab Emirates
+  - TR  # Turkey
+  - GB  # United Kingdom
+  - US  # United States
+
+# eBay-only: seller quality thresholds (ТЗ §5.4).
+ebay_seller:
+  min_feedback_score: 100
+  min_feedback_percent: 98.0
+
+# eBay-only: tokens in title that mark a lot as replica / fake / parts-only.
+ebay_anti_fake_keywords:
+  - replica
+  - homage
+  - copy
+  - fake
+  - parts
+  - "for parts"
+  - "not working"
+  - repair
+  - as-is
+  - broken
+  - damaged

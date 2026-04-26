@@ -1,0 +1,112 @@
+# City → ISO-2 country lookup for sources that only expose a city (ТЗ FR-06).
+# Extend over time — T-603.
+
+# Germany (DE)
+Berlin: DE
+Munich: DE
+München: DE
+Hamburg: DE
+Frankfurt: DE
+"Frankfurt am Main": DE
+Cologne: DE
+Köln: DE
+Stuttgart: DE
+Düsseldorf: DE
+Dusseldorf: DE
+
+# Switzerland (CH)
+Geneva: CH
+Genève: CH
+Genf: CH
+Zurich: CH
+Zürich: CH
+Bern: CH
+Basel: CH
+Lausanne: CH
+Lucerne: CH
+Luzern: CH
+
+# France (FR)
+Paris: FR
+Lyon: FR
+Marseille: FR
+Toulouse: FR
+Nice: FR
+Bordeaux: FR
+
+# Italy (IT)
+Rome: IT
+Roma: IT
+Milan: IT
+Milano: IT
+Turin: IT
+Torino: IT
+Florence: IT
+Firenze: IT
+Naples: IT
+Napoli: IT
+
+# Spain (ES)
+Madrid: ES
+Barcelona: ES
+Valencia: ES
+Seville: ES
+Sevilla: ES
+Malaga: ES
+Málaga: ES
+Zaragoza: ES
+Bilbao: ES
+
+# Netherlands (NL)
+Amsterdam: NL
+Rotterdam: NL
+"The Hague": NL
+"Den Haag": NL
+Utrecht: NL
+Eindhoven: NL
+
+# Belgium (BE)
+Brussels: BE
+Antwerp: BE
+Antwerpen: BE
+Ghent: BE
+Gent: BE
+
+# UK (GB) — blacklisted but kept for detection
+London: GB
+Manchester: GB
+Birmingham: GB
+Edinburgh: GB
+Glasgow: GB
+Liverpool: GB
+
+# US (US) — blacklisted
+"New York": US
+"Los Angeles": US
+Chicago: US
+Houston: US
+Miami: US
+
+# Japan (JP) — blacklisted
+Tokyo: JP
+Osaka: JP
+Kyoto: JP
+
+# Other watch-related
+Vienna: AT
+Wien: AT
+Lisbon: PT
+Lisboa: PT
+Porto: PT
+Copenhagen: DK
+København: DK
+Stockholm: SE
+Oslo: NO
+Helsinki: FI
+Dublin: IE
+Prague: CZ
+Praha: CZ
+Warsaw: PL
+Warszawa: PL
+Budapest: HU
+Athens: GR
