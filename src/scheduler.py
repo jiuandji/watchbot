@@ -10,6 +10,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .backup import create_backup, rotate_backups
 from .config import get_runtime_config
 from .db import session_scope
 from .models import Lot, Notification, Reminder, Setting, SourceHealth
@@ -163,6 +164,36 @@ async def _source_silence_watchdog(notifier: Notifier) -> None:
         await notifier.send_plain(text)
 
 
+async def _run_daily_backup(notifier: Notifier) -> None:
+    """T-406 + T-407 — backup the DB and ship it to the owner's Saved Messages.
+
+    On failure, alert the owner via plain message instead of going silent.
+    """
+    cfg = get_runtime_config().backup
+    if not cfg.enabled:
+        return
+
+    try:
+        gz_path = create_backup()
+    except Exception as e:
+        log.exception("scheduler.backup_failed")
+        await notifier.send_plain(f"⚠️ Ежедневный бэкап БД упал: <code>{e}</code>")
+        return
+
+    try:
+        deleted = rotate_backups(keep_days=cfg.keep_days)
+        if deleted:
+            log.info("scheduler.backup_rotated", deleted=deleted)
+    except Exception:
+        log.exception("scheduler.backup_rotate_failed")
+
+    size_mb = gz_path.stat().st_size / (1024 * 1024)
+    caption = f"🗂 Бэкап БД · {gz_path.stem.removesuffix('.sqlite')} · {size_mb:.1f} МБ"
+    result = await notifier.send_document(gz_path, caption=caption)
+    if not result.ok:
+        log.warning("scheduler.backup_send_failed", error=result.error)
+
+
 async def _error_rate_watchdog(notifier: Notifier) -> None:
     """T-405 / FR-17 — alert when failed/total notifications over the last 24h
     exceeds the configured threshold. Latched via Setting to fire ≤ 1×/24h."""
@@ -259,6 +290,20 @@ def build_scheduler(notifier: Notifier, scrapers: dict[str, object]) -> AsyncIOS
         max_instances=1,
         coalesce=True,
     )
+
+    backup_cfg = get_runtime_config().backup
+    if backup_cfg.enabled:
+        scheduler.add_job(
+            _run_daily_backup,
+            trigger="cron",
+            hour=backup_cfg.schedule_hour_msk,
+            minute=0,
+            timezone="Europe/Moscow",
+            args=[notifier],
+            id="daily_backup",
+            max_instances=1,
+            coalesce=True,
+        )
     return scheduler
 
 

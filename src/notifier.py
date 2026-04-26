@@ -6,6 +6,7 @@ import asyncio
 import html
 import json
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import structlog
@@ -211,3 +212,23 @@ class Notifier:
     async def send_safe(self, text: str) -> SendResult:
         """Alias for send_plain but HTML-escapes the input."""
         return await self.send_plain(html.escape(text))
+
+    async def send_document(self, path: Path, caption: str | None = None) -> SendResult:
+        """Upload a file to the primary owner. For T-407 (daily backup)."""
+        if not self._owner_ids:
+            return SendResult(False, None, "no owners configured")
+        chat_id = self._owner_ids[0]
+        async with self._lock:
+            await self._throttle()
+        try:
+            with path.open("rb") as f:
+                msg = await self._app.bot.send_document(
+                    chat_id=chat_id,
+                    document=f,
+                    filename=path.name,
+                    caption=caption,
+                )
+            return SendResult(True, msg.message_id, None)
+        except TelegramError as e:
+            log.warning("notifier.document_failed", chat_id=chat_id, error=str(e))
+            return SendResult(False, None, str(e))
