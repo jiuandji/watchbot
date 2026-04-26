@@ -16,9 +16,9 @@ from src.sources.catawiki import _parse_lot_detail
 def _page(next_data: dict[str, Any]) -> str:
     payload = json.dumps(next_data)
     return (
-        f'<html><body>'
+        f"<html><body>"
         f'<script id="__NEXT_DATA__" type="application/json">{payload}</script>'
-        f'</body></html>'
+        f"</body></html>"
     )
 
 

@@ -77,9 +77,7 @@ def test_parse_live_lot() -> None:
     assert lot.current_bid == 1800.0
     assert lot.currency == "GBP"
     assert lot.auction_end_at == "2026-04-29T14:55:00Z"
-    assert lot.images == [
-        "https://images.watchcollecting.com/085764/MAIN-TUDOR.jpg"
-    ]
+    assert lot.images == ["https://images.watchcollecting.com/085764/MAIN-TUDOR.jpg"]
 
 
 def test_parse_sold_lot_returns_none() -> None:

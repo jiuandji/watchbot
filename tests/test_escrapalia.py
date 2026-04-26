@@ -45,8 +45,7 @@ def test_parse_live_lot() -> None:
     assert lot.source == "escrapalia"
     assert lot.source_lot_id == "7a8b0598-926e-4a7e-8d34-7f52fb2bdbb2"
     assert lot.url == (
-        "https://www.escrapalia.com/es/lote/"
-        "reloj-omega-bolsillo-plateado-202604151157507887"
+        "https://www.escrapalia.com/es/lote/" "reloj-omega-bolsillo-plateado-202604151157507887"
     )
     assert lot.title == "Reloj Omega de bolsillo plateado 1952"
     assert lot.current_bid == 1500.0

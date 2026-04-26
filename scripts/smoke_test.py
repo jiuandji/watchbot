@@ -54,13 +54,21 @@ FILTER_CASES: list[tuple[str, dict[str, Any], bool, str]] = [
     ),
     (
         "Rolex Tudor из Швейцарии",
-        {"title": "Rolex Tudor Black Bay 58", "seller_country_raw": "Schweiz", "source": "catawiki"},
+        {
+            "title": "Rolex Tudor Black Bay 58",
+            "seller_country_raw": "Schweiz",
+            "source": "catawiki",
+        },
         True,
         "accept: Tudor whitelisted (не Rolex!)",
     ),
     (
         "Rolex из Великобритании (GB blacklist)",
-        {"title": "Rolex Daytona 116500", "seller_country_raw": "United Kingdom", "source": "catawiki"},
+        {
+            "title": "Rolex Daytona 116500",
+            "seller_country_raw": "United Kingdom",
+            "source": "catawiki",
+        },
         False,
         "reject: GB в blacklist",
     ),
@@ -134,12 +142,17 @@ def run_filter_tests() -> int:
         if decision.accepted == expected:
             print(ok(f"{name}  [{note}]"))
         else:
-            print(fail(f"{name}  ожидалось={expected} получено={decision.accepted}  reason={decision.reason}"))
+            print(
+                fail(
+                    f"{name}  ожидалось={expected} получено={decision.accepted}  reason={decision.reason}"
+                )
+            )
             failed += 1
     return failed
 
 
 # ---------- Part 2: DB insert + sample Lot rows for live Telegram preview ----------
+
 
 def seed_fake_data() -> tuple[int, int, int]:
     """Insert three realistic lots; return their IDs for Telegram preview."""
@@ -225,7 +238,12 @@ def seed_fake_data() -> tuple[int, int, int]:
 
         # Give /status something to display.
         existing = {r.source: r for r in session.query(SourceHealth).all()}
-        for src, offset_min in [("catawiki", 5), ("escrapalia", 130), ("watchcollecting", 45), ("ebay", 12)]:
+        for src, offset_min in [
+            ("catawiki", 5),
+            ("escrapalia", 130),
+            ("watchcollecting", 45),
+            ("ebay", 12),
+        ]:
             row = existing.get(src)
             if row is None:
                 row = SourceHealth(source=src, consecutive_failures=0)
@@ -275,12 +293,22 @@ async def run_telegram_preview() -> None:
 
     print(bold("\n=== Отправка в Telegram ==="))
     async with httpx.AsyncClient(timeout=30.0) as client:
-        await send(client, token, chat, render_new_lot(lots["smoke-1"]), "1/5 · новый лот · эстимейт")
-        await asyncio.sleep(1.2)
-        await send(client, token, chat, render_new_lot(lots["smoke-2"]), "2/5 · Escrapalia · текущая ставка")
+        await send(
+            client, token, chat, render_new_lot(lots["smoke-1"]), "1/5 · новый лот · эстимейт"
+        )
         await asyncio.sleep(1.2)
         await send(
-            client, token, chat,
+            client,
+            token,
+            chat,
+            render_new_lot(lots["smoke-2"]),
+            "2/5 · Escrapalia · текущая ставка",
+        )
+        await asyncio.sleep(1.2)
+        await send(
+            client,
+            token,
+            chat,
             render_reminder_24h(lots["smoke-3"], previous_price=4200.0),
             "3/5 · напоминание 24ч · динамика цены",
         )
@@ -288,7 +316,9 @@ async def run_telegram_preview() -> None:
         await send(client, token, chat, render_reminder_2h(lots["smoke-3"]), "4/5 · напоминание 2ч")
         await asyncio.sleep(1.2)
         await send(
-            client, token, chat,
+            client,
+            token,
+            chat,
             render_source_silent_alert(
                 source="watchcollecting",
                 last_success=datetime.utcnow() - timedelta(hours=7),

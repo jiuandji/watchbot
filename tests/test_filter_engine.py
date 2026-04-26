@@ -50,9 +50,7 @@ def test_reject_blacklist_country_us() -> None:
 
 
 def test_city_fallback_accepts() -> None:
-    decision = evaluate(
-        _raw(seller_country_raw=None, seller_city="Berlin")
-    )
+    decision = evaluate(_raw(seller_country_raw=None, seller_city="Berlin"))
     assert decision.accepted
     assert decision.country == "DE"
 

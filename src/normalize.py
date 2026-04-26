@@ -97,8 +97,16 @@ COUNTRY_ALIASES: dict[str, list[str]] = {
     "RO": ["RO", "ROU", "Romania", "România", "Румыния"],
     # Blacklisted, kept so we can detect and reject.
     "GB": [
-        "GB", "GBR", "UK", "United Kingdom", "Great Britain", "England",
-        "Scotland", "Wales", "Великобритания", "Англия",
+        "GB",
+        "GBR",
+        "UK",
+        "United Kingdom",
+        "Great Britain",
+        "England",
+        "Scotland",
+        "Wales",
+        "Великобритания",
+        "Англия",
     ],
     "US": ["US", "USA", "United States", "United States of America", "США"],
     "JP": ["JP", "JPN", "Japan", "Япония"],
@@ -195,6 +203,7 @@ def extract_year(text: str | None) -> int | None:
 
 
 # ---------- Raw-to-Lot conversion ----------
+
 
 @dataclass
 class RawLot:

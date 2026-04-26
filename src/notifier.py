@@ -108,7 +108,9 @@ class Notifier:
                     )
                 return SendResult(True, msg.message_id, None)
             except RetryAfter as e:
-                log.warning("telegram.retry_after", seconds=e.retry_after, attempt=attempt, chat_id=chat_id)
+                log.warning(
+                    "telegram.retry_after", seconds=e.retry_after, attempt=attempt, chat_id=chat_id
+                )
                 await asyncio.sleep(float(e.retry_after) + 1)
             except Forbidden as e:
                 log.error("telegram.forbidden", error=str(e), chat_id=chat_id)
@@ -117,19 +119,27 @@ class Notifier:
                 log.warning("telegram.error", error=str(e), attempt=attempt, chat_id=chat_id)
                 if attempt == 2:
                     return SendResult(False, None, str(e))
-                await asyncio.sleep(2 ** attempt)
+                await asyncio.sleep(2**attempt)
         return SendResult(False, None, "exhausted retries")
 
-    async def _send(self, *, text: str, reply_markup: InlineKeyboardMarkup, photo: str | None) -> SendResult:
+    async def _send(
+        self, *, text: str, reply_markup: InlineKeyboardMarkup, photo: str | None
+    ) -> SendResult:
         """Broadcast to all owners. Return primary owner's result; log secondary failures."""
         if not self._owner_ids:
             return SendResult(False, None, "no owners configured")
         primary = await self._send_one(
-            chat_id=self._owner_ids[0], text=text, reply_markup=reply_markup, photo=photo,
+            chat_id=self._owner_ids[0],
+            text=text,
+            reply_markup=reply_markup,
+            photo=photo,
         )
         for chat_id in self._owner_ids[1:]:
             result = await self._send_one(
-                chat_id=chat_id, text=text, reply_markup=reply_markup, photo=photo,
+                chat_id=chat_id,
+                text=text,
+                reply_markup=reply_markup,
+                photo=photo,
             )
             if not result.ok:
                 log.warning("notifier.secondary_failed", chat_id=chat_id, error=result.error)
@@ -170,11 +180,17 @@ class Notifier:
         if not self._owner_ids:
             return SendResult(False, None, "no owners configured")
         primary = await self._send_one(
-            chat_id=self._owner_ids[0], text=text, reply_markup=None, photo=None,
+            chat_id=self._owner_ids[0],
+            text=text,
+            reply_markup=None,
+            photo=None,
         )
         for chat_id in self._owner_ids[1:]:
             result = await self._send_one(
-                chat_id=chat_id, text=text, reply_markup=None, photo=None,
+                chat_id=chat_id,
+                text=text,
+                reply_markup=None,
+                photo=None,
             )
             if not result.ok:
                 log.warning("notifier.secondary_failed", chat_id=chat_id, error=result.error)

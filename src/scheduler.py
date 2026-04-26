@@ -42,9 +42,13 @@ async def _dispatch_reminders(notifier: Notifier) -> None:
     now = datetime.now(UTC).replace(tzinfo=None)
     due_ids: list[int] = []
     with session_scope() as session:
-        rows = session.execute(
-            select(Reminder).where(Reminder.fired.is_(False), Reminder.fire_at <= now)
-        ).scalars().all()
+        rows = (
+            session.execute(
+                select(Reminder).where(Reminder.fired.is_(False), Reminder.fire_at <= now)
+            )
+            .scalars()
+            .all()
+        )
         for r in rows:
             due_ids.append(r.id)
             r.fired = True
@@ -131,7 +135,11 @@ async def _source_silence_watchdog(notifier: Notifier) -> None:
                 continue
             if latch is None:
                 session.add(
-                    Setting(key=latch_key, value=latch_value, updated_at=datetime.now(UTC).replace(tzinfo=None))
+                    Setting(
+                        key=latch_key,
+                        value=latch_value,
+                        updated_at=datetime.now(UTC).replace(tzinfo=None),
+                    )
                 )
             else:
                 latch.value = latch_value

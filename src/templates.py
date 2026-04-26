@@ -49,8 +49,19 @@ CURRENCY_SYMBOL: dict[str, str] = {
 }
 
 RU_MONTHS = [
-    "", "янв", "фев", "мар", "апр", "мая", "июн",
-    "июл", "авг", "сен", "окт", "ноя", "дек",
+    "",
+    "янв",
+    "фев",
+    "мар",
+    "апр",
+    "мая",
+    "июн",
+    "июл",
+    "авг",
+    "сен",
+    "окт",
+    "ноя",
+    "дек",
 ]
 
 _TAG_RE = re.compile(r"<[^>]+>")
@@ -96,7 +107,11 @@ def _end_line(lot: Lot) -> str | None:
     if lot.auction_end_at is None:
         return None
     tz = ZoneInfo(get_runtime_config().notifications.display_timezone)
-    local = lot.auction_end_at.astimezone(tz) if lot.auction_end_at.tzinfo else lot.auction_end_at.replace(tzinfo=ZoneInfo("UTC")).astimezone(tz)
+    local = (
+        lot.auction_end_at.astimezone(tz)
+        if lot.auction_end_at.tzinfo
+        else lot.auction_end_at.replace(tzinfo=ZoneInfo("UTC")).astimezone(tz)
+    )
     return f"Закрытие: {local.day} {RU_MONTHS[local.month]}, {local:%H:%M} MSK"
 
 
@@ -192,7 +207,11 @@ def render_source_silent_alert(
     display = SOURCE_DISPLAY.get(source, source)
     tz = ZoneInfo(get_runtime_config().notifications.display_timezone)
     if last_success:
-        local = last_success.astimezone(tz) if last_success.tzinfo else last_success.replace(tzinfo=ZoneInfo("UTC")).astimezone(tz)
+        local = (
+            last_success.astimezone(tz)
+            if last_success.tzinfo
+            else last_success.replace(tzinfo=ZoneInfo("UTC")).astimezone(tz)
+        )
         ago_hours = int((datetime.now(tz) - local).total_seconds() // 3600)
         last_line = (
             f"Последний опрос: {local.day} {RU_MONTHS[local.month]}, "

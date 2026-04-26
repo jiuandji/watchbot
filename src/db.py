@@ -19,7 +19,7 @@ def _resolve_sqlite_path(url: str) -> str:
     prefix = "sqlite:///"
     if not url.startswith(prefix):
         return url
-    raw = url[len(prefix):]
+    raw = url[len(prefix) :]
     path = Path(raw)
     if not path.is_absolute():
         path = PROJECT_ROOT / path

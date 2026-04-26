@@ -90,7 +90,7 @@ def _parse_lot_detail(url: str, source_lot_id: str, html: str) -> RawLot | None:
 
     # Images
     images: list[str] = []
-    for img in (ldd.get("images") or []):
+    for img in ldd.get("images") or []:
         for key in ("large", "medium", "id"):
             if isinstance(img, dict) and img.get(key):
                 images.append(str(img[key]))
@@ -129,7 +129,7 @@ def _parse_lot_detail(url: str, source_lot_id: str, html: str) -> RawLot | None:
         end_at = close_at
     else:
         be = bid_block.get("biddingEndTime")
-        if isinstance(be, (int, float)) and be > 0:
+        if isinstance(be, int | float) and be > 0:
             # ms-epoch → ISO
             end_at = datetime.utcfromtimestamp(be / 1000.0).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -237,9 +237,9 @@ class CatawikiScraper(SourceScraper):
 
         with session_scope() as session:
             seen = set(
-                session.execute(
-                    select(Lot.source_lot_id).where(Lot.source == self.name)
-                ).scalars().all()
+                session.execute(select(Lot.source_lot_id).where(Lot.source == self.name))
+                .scalars()
+                .all()
             )
             bootstrap_done = session.get(Setting, _BOOTSTRAP_KEY) is not None
 
@@ -250,7 +250,9 @@ class CatawikiScraper(SourceScraper):
         new_ids = [lid for lid in candidates if lid not in seen]
         log.info(
             "catawiki.new_candidates",
-            total=len(candidates), seen=len(seen), new=len(new_ids),
+            total=len(candidates),
+            seen=len(seen),
+            new=len(new_ids),
         )
 
         for lot_id in new_ids:
@@ -275,9 +277,9 @@ class CatawikiScraper(SourceScraper):
         inserted = 0
         with session_scope() as session:
             existing = set(
-                session.execute(
-                    select(Lot.source_lot_id).where(Lot.source == self.name)
-                ).scalars().all()
+                session.execute(select(Lot.source_lot_id).where(Lot.source == self.name))
+                .scalars()
+                .all()
             )
             for lot_id, url in candidates.items():
                 if lot_id in existing:

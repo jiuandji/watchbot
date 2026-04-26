@@ -36,8 +36,19 @@ _BLACKLIST_COUNTRY_DISPLAY: dict[str, tuple[str, str]] = {
 log = structlog.get_logger(__name__)
 
 _RU_MONTH_ABBR = [
-    "", "янв", "фев", "мар", "апр", "мая", "июн",
-    "июл", "авг", "сен", "окт", "ноя", "дек",
+    "",
+    "янв",
+    "фев",
+    "мар",
+    "апр",
+    "мая",
+    "июн",
+    "июл",
+    "авг",
+    "сен",
+    "окт",
+    "ноя",
+    "дек",
 ]
 
 
@@ -68,7 +79,11 @@ def _set_paused(value: bool) -> None:
     with session_scope() as session:
         row = session.get(Setting, "paused")
         if row is None:
-            row = Setting(key="paused", value="1" if value else "0", updated_at=datetime.now(UTC).replace(tzinfo=None))
+            row = Setting(
+                key="paused",
+                value="1" if value else "0",
+                updated_at=datetime.now(UTC).replace(tzinfo=None),
+            )
             session.add(row)
         else:
             row.value = "1" if value else "0"
@@ -126,7 +141,9 @@ async def cmd_status(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         sent_24h = session.execute(
             select(func.count())
             .select_from(Notification)
-            .where(Notification.sent_at >= datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=24))
+            .where(
+                Notification.sent_at >= datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=24)
+            )
             .where(Notification.status == "ok")
         ).scalar_one()
 
@@ -177,30 +194,31 @@ async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     since_7d = now - timedelta(days=7)
 
     with session_scope() as session:
+
         def _count_notifs(since: datetime, status: str | None = None) -> int:
             stmt = (
-                select(func.count())
-                .select_from(Notification)
-                .where(Notification.sent_at >= since)
+                select(func.count()).select_from(Notification).where(Notification.sent_at >= since)
             )
             if status is not None:
                 stmt = stmt.where(Notification.status == status)
             return int(session.execute(stmt).scalar_one())
 
         def _count_lots(since: datetime) -> int:
-            return int(session.execute(
-                select(func.count())
-                .select_from(Lot)
-                .where(Lot.first_seen_at >= since)
-            ).scalar_one())
+            return int(
+                session.execute(
+                    select(func.count()).select_from(Lot).where(Lot.first_seen_at >= since)
+                ).scalar_one()
+            )
 
         def _count_reminders_fired(since: datetime) -> int:
-            return int(session.execute(
-                select(func.count())
-                .select_from(Reminder)
-                .where(Reminder.fire_at >= since)
-                .where(Reminder.fired.is_(True))
-            ).scalar_one())
+            return int(
+                session.execute(
+                    select(func.count())
+                    .select_from(Reminder)
+                    .where(Reminder.fire_at >= since)
+                    .where(Reminder.fired.is_(True))
+                ).scalar_one()
+            )
 
         notifs_24h_ok = _count_notifs(since_24h, "ok")
         notifs_24h_err = _count_notifs(since_24h, "failed")
@@ -212,9 +230,11 @@ async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         reminders_7d = _count_reminders_fired(since_7d)
 
         total_lots = int(session.execute(select(func.count()).select_from(Lot)).scalar_one())
-        ignored_lots = int(session.execute(
-            select(func.count()).select_from(Lot).where(Lot.ignored.is_(True))
-        ).scalar_one())
+        ignored_lots = int(
+            session.execute(
+                select(func.count()).select_from(Lot).where(Lot.ignored.is_(True))
+            ).scalar_one()
+        )
 
         per_source_24h = session.execute(
             select(Lot.source, func.count())
@@ -233,7 +253,8 @@ async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         "📊 <b>Статистика</b>",
         "",
         "<b>За 24 часа</b>",
-        f"• Уведомлений: {notifs_24h_ok}" + (f" (ошибок: {notifs_24h_err})" if notifs_24h_err else ""),
+        f"• Уведомлений: {notifs_24h_ok}"
+        + (f" (ошибок: {notifs_24h_err})" if notifs_24h_err else ""),
         f"• Новых лотов: {lots_24h}",
         f"• Напоминаний: {reminders_24h}",
         "",
@@ -283,8 +304,7 @@ async def cmd_filters(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         f"  • min feedback_percent: {cfg.ebay_seller.min_feedback_percent}%",
         f"  • анти-fake ключевики ({len(cfg.ebay_anti_fake_keywords)}): <code>{ebay_kw_preview}</code>",
         "",
-        "<i>Правила меняются в config/filters.yaml,\n"
-        "перечитываются без рестарта (SIGHUP).</i>",
+        "<i>Правила меняются в config/filters.yaml,\n" "перечитываются без рестарта (SIGHUP).</i>",
     ]
     await message.reply_html("\n".join(lines))
 
@@ -451,9 +471,16 @@ async def cmd_last(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     tz = ZoneInfo(get_runtime_config().notifications.display_timezone)
     with session_scope() as session:
-        rows = session.execute(
-            select(Lot).where(Lot.notified.is_(True)).order_by(Lot.first_seen_at.desc()).limit(n)
-        ).scalars().all()
+        rows = (
+            session.execute(
+                select(Lot)
+                .where(Lot.notified.is_(True))
+                .order_by(Lot.first_seen_at.desc())
+                .limit(n)
+            )
+            .scalars()
+            .all()
+        )
 
     if not rows:
         await message.reply_html(
@@ -589,7 +616,5 @@ def register_handlers(app: Application[Any, Any, Any, Any, Any, Any]) -> None:
     app.add_handler(CommandHandler("resume", cmd_resume))
     app.add_handler(CommandHandler("last", cmd_last))
     app.add_handler(CommandHandler("unignore", cmd_unignore))
-    app.add_handler(
-        MessageHandler(filters.COMMAND & filters.Regex(r"^/lot_\d+"), cmd_lot_dynamic)
-    )
+    app.add_handler(MessageHandler(filters.COMMAND & filters.Regex(r"^/lot_\d+"), cmd_lot_dynamic))
     app.add_handler(CallbackQueryHandler(callback_button))

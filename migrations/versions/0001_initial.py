@@ -5,6 +5,7 @@ Revises:
 Create Date: 2026-04-22
 
 """
+
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -81,7 +82,9 @@ def upgrade() -> None:
         sa.Column("source", sa.String(length=32), primary_key=True),
         sa.Column("last_success_at", sa.DateTime(), nullable=True),
         sa.Column("last_failure_at", sa.DateTime(), nullable=True),
-        sa.Column("consecutive_failures", sa.Integer(), nullable=False, server_default=sa.text("0")),
+        sa.Column(
+            "consecutive_failures", sa.Integer(), nullable=False, server_default=sa.text("0")
+        ),
         sa.Column("last_error", sa.Text(), nullable=True),
     )
 

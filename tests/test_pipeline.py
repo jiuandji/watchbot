@@ -41,25 +41,23 @@ def test_mark_rejected_is_idempotent(tmp_db: None) -> None:
     _mark_rejected(_raw())
     _mark_rejected(_raw())  # second call must not duplicate
     with session_scope() as s:
-        rows = s.execute(
-            select(Lot).where(Lot.source == "catawiki", Lot.source_lot_id == "abc-123")
-        ).scalars().all()
+        rows = (
+            s.execute(select(Lot).where(Lot.source == "catawiki", Lot.source_lot_id == "abc-123"))
+            .scalars()
+            .all()
+        )
         assert len(rows) == 1
 
 
 def test_mark_rejected_updates_last_checked(tmp_db: None) -> None:
     _mark_rejected(_raw())
     with session_scope() as s:
-        first = s.execute(
-            select(Lot).where(Lot.source_lot_id == "abc-123")
-        ).scalar_one()
+        first = s.execute(select(Lot).where(Lot.source_lot_id == "abc-123")).scalar_one()
         first_checked = first.last_checked_at
 
     _mark_rejected(_raw())
     with session_scope() as s:
-        second = s.execute(
-            select(Lot).where(Lot.source_lot_id == "abc-123")
-        ).scalar_one()
+        second = s.execute(select(Lot).where(Lot.source_lot_id == "abc-123")).scalar_one()
         assert second.last_checked_at >= first_checked
 
 

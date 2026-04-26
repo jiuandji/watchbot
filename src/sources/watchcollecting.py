@@ -162,9 +162,9 @@ class WatchCollectingScraper(SourceScraper):
 
         with session_scope() as session:
             seen_slugs = set(
-                session.execute(
-                    select(Lot.source_lot_id).where(Lot.source == self.name)
-                ).scalars().all()
+                session.execute(select(Lot.source_lot_id).where(Lot.source == self.name))
+                .scalars()
+                .all()
             )
             bootstrap_done = session.get(Setting, _BOOTSTRAP_KEY) is not None
 
@@ -178,7 +178,9 @@ class WatchCollectingScraper(SourceScraper):
         new_slugs = [slug for slug in url_by_slug if slug not in seen_slugs]
         log.info(
             "watchcollecting.new_candidates",
-            total=len(url_by_slug), seen=len(seen_slugs), new=len(new_slugs),
+            total=len(url_by_slug),
+            seen=len(seen_slugs),
+            new=len(new_slugs),
         )
 
         for slug in new_slugs:
@@ -205,9 +207,9 @@ class WatchCollectingScraper(SourceScraper):
         inserted = 0
         with session_scope() as session:
             existing = set(
-                session.execute(
-                    select(Lot.source_lot_id).where(Lot.source == self.name)
-                ).scalars().all()
+                session.execute(select(Lot.source_lot_id).where(Lot.source == self.name))
+                .scalars()
+                .all()
             )
             for slug, url in url_by_slug.items():
                 if slug in existing:

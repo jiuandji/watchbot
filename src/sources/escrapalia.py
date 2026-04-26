@@ -85,12 +85,12 @@ def _parse_detail(detail: dict[str, Any]) -> RawLot | None:
 
     last_bid = detail.get("lastBid")
     current_bid: float | None = None
-    if isinstance(last_bid, (int, float)) and last_bid > 0:
+    if isinstance(last_bid, int | float) and last_bid > 0:
         current_bid = float(last_bid)
     currency = _CURRENCY_MAP.get(detail.get("currencyType") or 0, "EUR")
 
     images: list[str] = []
-    for pic in (detail.get("carrousel") or []):
+    for pic in detail.get("carrousel") or []:
         if isinstance(pic, dict) and pic.get("url"):
             images.append(str(pic["url"]))
 
@@ -206,7 +206,8 @@ class EscrapaliaScraper(SourceScraper):
                     candidates[str(bid)] = str(bhash)
         log.info(
             "escrapalia.search_collected",
-            brands=len(brands), candidates=len(candidates),
+            brands=len(brands),
+            candidates=len(candidates),
         )
 
         if not candidates:
@@ -214,9 +215,9 @@ class EscrapaliaScraper(SourceScraper):
 
         with session_scope() as session:
             seen = set(
-                session.execute(
-                    select(Lot.source_lot_id).where(Lot.source == self.name)
-                ).scalars().all()
+                session.execute(select(Lot.source_lot_id).where(Lot.source == self.name))
+                .scalars()
+                .all()
             )
             bootstrap_done = session.get(Setting, _BOOTSTRAP_KEY) is not None
 
@@ -227,7 +228,9 @@ class EscrapaliaScraper(SourceScraper):
         new_ids = [lid for lid in candidates if lid not in seen]
         log.info(
             "escrapalia.new_candidates",
-            total=len(candidates), seen=len(seen), new=len(new_ids),
+            total=len(candidates),
+            seen=len(seen),
+            new=len(new_ids),
         )
 
         for lot_id in new_ids:
@@ -248,9 +251,9 @@ class EscrapaliaScraper(SourceScraper):
         inserted = 0
         with session_scope() as session:
             existing = set(
-                session.execute(
-                    select(Lot.source_lot_id).where(Lot.source == self.name)
-                ).scalars().all()
+                session.execute(select(Lot.source_lot_id).where(Lot.source == self.name))
+                .scalars()
+                .all()
             )
             for lot_id, hash_slug in candidates.items():
                 if lot_id in existing:
